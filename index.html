@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CFG Simplification Tool — TAFL</title>
+
+  <!-- Fonts: DM Serif Display (editorial headlines) + DM Mono (code/grammar) + DM Sans (body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       BACKGROUND — animated mesh
+  ═══════════════════════════════════════════════════════════════ -->
+  <div class="bg-mesh" aria-hidden="true">
+    <div class="mesh-orb orb-1"></div>
+    <div class="mesh-orb orb-2"></div>
+    <div class="mesh-orb orb-3"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       TOPBAR
+  ═══════════════════════════════════════════════════════════════ -->
+  <nav class="topbar">
+    <div class="topbar-brand">
+      <span class="brand-dot"></span>
+      <span class="brand-text">CFG Simplifier</span>
+    </div>
+    <div class="topbar-actions">
+      <!-- Teaching mode toggle -->
+      <button class="topbar-btn" id="teaching-toggle" onclick="toggleTeachingMode()" title="Toggle Teaching Mode">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+        </svg>
+        <span>Teaching Mode</span>
+        <span class="toggle-indicator" id="teaching-indicator">OFF</span>
+      </button>
+      <!-- Dark/Light toggle -->
+      <button class="topbar-btn icon-only" id="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode" aria-label="Toggle theme">
+        <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+        <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+          <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+        </svg>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       HERO HEADER
+  ═══════════════════════════════════════════════════════════════ -->
+  <header class="hero">
+    <div class="hero-eyebrow">
+      <span class="eyebrow-dot"></span>
+      Theory of Automata &amp; Formal Languages
+    </div>
+    <h1 class="hero-title">
+      Context-Free Grammar
+      <span class="hero-title-accent">Simplification Tool</span>
+    </h1>
+    <p class="hero-sub">
+      Enter any CFG and watch it transform — step by step, with full explanations,
+      colour-coded diffs, and interactive flow diagrams.
+    </p>
+
+    <!-- Concept cards row -->
+    <div class="concept-strip" id="concept-strip">
+      <div class="concept-chip chip-useless">
+        <span class="chip-icon">🗑</span>
+        <div class="chip-text">
+          <strong>Useless Symbols</strong>
+          <span>Non-generating or non-reachable variables that contribute nothing to the language.</span>
+        </div>
+      </div>
+      <div class="concept-chip chip-null">
+        <span class="chip-icon">∅</span>
+        <div class="chip-text">
+          <strong>Null Productions</strong>
+          <span>Rules of the form A → ε. Removed by expanding nullable subsets in all productions.</span>
+        </div>
+      </div>
+      <div class="concept-chip chip-unit">
+        <span class="chip-icon">⇒</span>
+        <div class="chip-text">
+          <strong>Unit Productions</strong>
+          <span>Rules A → B where both sides are single variables. Collapsed via unit-pair closure.</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       INPUT PANEL
+  ═══════════════════════════════════════════════════════════════ -->
+  <main class="main-wrap">
+
+    <section class="input-panel glass-card">
+
+      <div class="panel-header">
+        <h2 class="panel-title">Enter Your Grammar</h2>
+        <div class="panel-hint">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span><strong>UPPERCASE</strong> = variable &nbsp;|&nbsp; lowercase = terminal &nbsp;|&nbsp; <code>e</code> or <code>ε</code> = epsilon &nbsp;|&nbsp; <code>|</code> = alternative &nbsp;|&nbsp; first variable = start symbol</span>
+        </div>
+      </div>
+
+      <textarea
+        id="grammar-input"
+        class="grammar-textarea"
+        placeholder="S → AB | ε&#10;A → aA | a&#10;B → bB | b&#10;C → cC"
+        spellcheck="false"
+        aria-label="Grammar input"
+      ></textarea>
+
+      <!-- Validation feedback -->
+      <div id="error-box" class="error-box hidden" role="alert">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span id="error-msg"></span>
+      </div>
+
+      <!-- Action buttons -->
+      <div class="input-actions">
+        <div class="example-group">
+          <span class="action-label">Quick load:</span>
+          <button class="btn btn-example" onclick="loadExample(1)">
+            Example 1 <span class="badge">All Steps</span>
+          </button>
+          <button class="btn btn-example" onclick="loadExample(2)">
+            Example 2 <span class="badge">Unit Chain</span>
+          </button>
+          <button class="btn btn-example" onclick="loadExample(3)">
+            Example 3 <span class="badge">Nullable</span>
+          </button>
+        </div>
+        <div class="main-action-group">
+          <button class="btn btn-ghost" onclick="clearAll()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+            Clear
+          </button>
+          <button class="btn btn-primary" id="btn-simplify" onclick="runSimplification()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Simplify Grammar
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         FLOW DIAGRAM (pipeline visualiser, shown after simplification)
+    ═══════════════════════════════════════════════════════════════ -->
+    <section id="flow-diagram" class="flow-diagram hidden" aria-label="Simplification pipeline">
+
+      <div class="flow-header">
+        <h2 class="flow-title">Simplification Pipeline</h2>
+        <p class="flow-sub">Click any node to jump to that step</p>
+      </div>
+
+      <div class="flow-track">
+        <!-- Node 0 -->
+        <button class="flow-node" id="fnode-0" onclick="jumpToStep(0)" aria-label="Original grammar">
+          <div class="fnode-num">0</div>
+          <div class="fnode-label">Original</div>
+          <div class="fnode-sub">Input</div>
+        </button>
+        <!-- Connector -->
+        <div class="flow-connector" id="fconn-0">
+          <div class="conn-line"><div class="conn-fill"></div></div>
+          <div class="conn-label">remove useless</div>
+        </div>
+        <!-- Node 1 -->
+        <button class="flow-node fnode-useless" id="fnode-1" onclick="jumpToStep(1)" aria-label="After removing useless symbols">
+          <div class="fnode-num">1</div>
+          <div class="fnode-label">No Useless</div>
+          <div class="fnode-sub">Step 1</div>
+        </button>
+        <!-- Connector -->
+        <div class="flow-connector" id="fconn-1">
+          <div class="conn-line"><div class="conn-fill"></div></div>
+          <div class="conn-label">remove null ε</div>
+        </div>
+        <!-- Node 2 -->
+        <button class="flow-node fnode-null" id="fnode-2" onclick="jumpToStep(2)" aria-label="After removing null productions">
+          <div class="fnode-num">2</div>
+          <div class="fnode-label">No Null ε</div>
+          <div class="fnode-sub">Step 2</div>
+        </button>
+        <!-- Connector -->
+        <div class="flow-connector" id="fconn-2">
+          <div class="conn-line"><div class="conn-fill"></div></div>
+          <div class="conn-label">remove units</div>
+        </div>
+        <!-- Node 3 -->
+        <button class="flow-node fnode-unit" id="fnode-3" onclick="jumpToStep(3)" aria-label="After removing unit productions">
+          <div class="fnode-num">3</div>
+          <div class="fnode-label">No Units</div>
+          <div class="fnode-sub">Step 3</div>
+        </button>
+        <!-- Connector -->
+        <div class="flow-connector" id="fconn-3">
+          <div class="conn-line"><div class="conn-fill"></div></div>
+          <div class="conn-label">simplified</div>
+        </div>
+        <!-- Node 4: Final -->
+        <button class="flow-node fnode-final" id="fnode-4" onclick="jumpToStep(4)" aria-label="Final simplified grammar">
+          <div class="fnode-num">✓</div>
+          <div class="fnode-label">Final</div>
+          <div class="fnode-sub">Output</div>
+        </button>
+      </div>
+
+      <!-- Mobile progress bar fallback -->
+      <div class="mobile-progress">
+        <div class="mobile-fill" id="mobile-fill"></div>
+      </div>
+
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         STEP CARDS — one shown at a time in interactive mode,
+         all shown in "pipeline" mode (original behaviour)
+    ═══════════════════════════════════════════════════════════════ -->
+    <section id="results-section" class="results-section hidden">
+
+      <!-- ── Mode switcher ── -->
+      <div class="mode-bar">
+        <span class="mode-label">View mode:</span>
+        <div class="mode-tabs">
+          <button class="mode-tab active" id="tab-step" onclick="setMode('step')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+            Step-by-Step
+          </button>
+          <button class="mode-tab" id="tab-pipeline" onclick="setMode('pipeline')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            Full Pipeline
+          </button>
+        </div>
+      </div>
+
+      <!-- ═══════ STEP 0: Original ═══════ -->
+      <div class="step-card" id="step-card-0" data-step="0">
+        <div class="step-card-header hdr-original">
+          <div class="step-card-meta">
+            <span class="step-num-badge">0</span>
+            <div>
+              <div class="step-card-label">STARTING POINT</div>
+              <div class="step-card-title">Original Grammar</div>
+            </div>
+          </div>
+          <span class="step-status-tag tag-input">INPUT</span>
+        </div>
+
+        <!-- Teaching panel -->
+        <div class="teaching-panel hidden" id="teach-0">
+          <div class="teach-icon">📖</div>
+          <div class="teach-body">
+            <strong>What are we looking at?</strong>
+            <p>This is your Context-Free Grammar exactly as you typed it. A CFG consists of <em>variables</em> (uppercase), <em>terminals</em> (lowercase), a <em>start symbol</em> (the first variable), and a set of <em>production rules</em>. We will now apply three simplification algorithms in sequence.</p>
+          </div>
+        </div>
+
+        <div class="step-card-body">
+          <div class="grammar-display-wrap">
+            <div class="grammar-display" id="display-original"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pipeline arrow (visible only in pipeline mode) -->
+      <div class="pipeline-arrow-wrap">
+        <div class="pipeline-down-arrow">
+          <svg width="20" height="28" viewBox="0 0 20 28" fill="none"><path d="M10 2v20M4 16l6 8 6-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+
+      <!-- ═══════ STEP 1: Useless Symbols ═══════ -->
+      <div class="step-card step-card-useless" id="step-card-1" data-step="1">
+        <div class="step-card-header hdr-useless">
+          <div class="step-card-meta">
+            <span class="step-num-badge badge-useless">1</span>
+            <div>
+              <div class="step-card-label">STEP 1 OF 3</div>
+              <div class="step-card-title">Remove Useless Symbols</div>
+            </div>
+          </div>
+          <span class="step-status-tag tag-removing">REMOVING</span>
+        </div>
+
+        <!-- Teaching panel -->
+        <div class="teaching-panel hidden" id="teach-1">
+          <div class="teach-icon">🗑</div>
+          <div class="teach-body">
+            <strong>What is a useless symbol?</strong>
+            <p>A symbol is useless if it is <em>non-generating</em> — it can never lead to a string of terminals — or <em>non-reachable</em> — it can never be reached from the start symbol S. We run two fixed-point passes: first collecting all <em>generating</em> variables, then finding all <em>reachable</em> ones. Any variable failing either test is removed, along with every production containing it.</p>
+          </div>
+        </div>
+
+        <div class="step-card-body">
+          <div class="algo-badge" id="explanation-useless"></div>
+
+          <div class="before-after-grid">
+            <div class="ba-col">
+              <div class="ba-header bah-before">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                BEFORE
+              </div>
+              <div class="grammar-display" id="before-useless"></div>
+            </div>
+            <div class="ba-arrow-col">
+              <div class="transform-badge">STEP 1</div>
+              <div class="transform-arrow-svg">
+                <svg viewBox="0 0 48 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M2 12 H40 M30 4 L42 12 L30 20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </div>
+            <div class="ba-col">
+              <div class="ba-header bah-after">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="12" y1="8" x2="12" y2="16"/></svg>
+                AFTER
+              </div>
+              <div class="grammar-display" id="after-useless"></div>
+            </div>
+          </div>
+
+          <div class="change-summary" id="removed-useless"></div>
+        </div>
+      </div>
+
+      <div class="pipeline-arrow-wrap">
+        <div class="pipeline-down-arrow">
+          <svg width="20" height="28" viewBox="0 0 20 28" fill="none"><path d="M10 2v20M4 16l6 8 6-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+
+      <!-- ═══════ STEP 2: Null Productions ═══════ -->
+      <div class="step-card step-card-null" id="step-card-2" data-step="2">
+        <div class="step-card-header hdr-null">
+          <div class="step-card-meta">
+            <span class="step-num-badge badge-null">2</span>
+            <div>
+              <div class="step-card-label">STEP 2 OF 3</div>
+              <div class="step-card-title">Remove Null (ε) Productions</div>
+            </div>
+          </div>
+          <span class="step-status-tag tag-rewriting">REWRITING</span>
+        </div>
+
+        <!-- Teaching panel -->
+        <div class="teaching-panel hidden" id="teach-2">
+          <div class="teach-icon">∅</div>
+          <div class="teach-body">
+            <strong>What is a null (ε) production?</strong>
+            <p>A null production is any rule <code>A → ε</code>. First we find all <em>nullable</em> variables — those that can eventually derive ε through any chain of rules. Then, for every existing production, we generate every possible combination of including or excluding those nullable variables. This gives us replacement rules that compensate for eliminating the ε rules. The start symbol keeps <code>S → ε</code> only if the original language contained ε.</p>
+          </div>
+        </div>
+
+        <div class="step-card-body">
+          <div class="algo-badge" id="explanation-null"></div>
+
+          <div class="before-after-grid">
+            <div class="ba-col">
+              <div class="ba-header bah-before">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                BEFORE
+              </div>
+              <div class="grammar-display" id="before-null"></div>
+            </div>
+            <div class="ba-arrow-col">
+              <div class="transform-badge">STEP 2</div>
+              <div class="transform-arrow-svg">
+                <svg viewBox="0 0 48 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M2 12 H40 M30 4 L42 12 L30 20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </div>
+            <div class="ba-col">
+              <div class="ba-header bah-after">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="12" y1="8" x2="12" y2="16"/></svg>
+                AFTER
+              </div>
+              <div class="grammar-display" id="after-null"></div>
+            </div>
+          </div>
+
+          <div class="change-summary" id="removed-null"></div>
+        </div>
+      </div>
+
+      <div class="pipeline-arrow-wrap">
+        <div class="pipeline-down-arrow">
+          <svg width="20" height="28" viewBox="0 0 20 28" fill="none"><path d="M10 2v20M4 16l6 8 6-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+
+      <!-- ═══════ STEP 3: Unit Productions ═══════ -->
+      <div class="step-card step-card-unit" id="step-card-3" data-step="3">
+        <div class="step-card-header hdr-unit">
+          <div class="step-card-meta">
+            <span class="step-num-badge badge-unit">3</span>
+            <div>
+              <div class="step-card-label">STEP 3 OF 3</div>
+              <div class="step-card-title">Remove Unit Productions</div>
+            </div>
+          </div>
+          <span class="step-status-tag tag-flattening">FLATTENING</span>
+        </div>
+
+        <!-- Teaching panel -->
+        <div class="teaching-panel hidden" id="teach-3">
+          <div class="teach-icon">⇒</div>
+          <div class="teach-body">
+            <strong>What is a unit production?</strong>
+            <p>A unit production is a rule <code>A → B</code> where both A and B are single variables. We compute all <em>unit pairs</em> (A, B) — every pair where A can reach B through a chain of unit steps. For each pair, we copy B's non-unit productions directly to A. This way, A "inherits" everything B can produce. Finally all unit rules are deleted.</p>
+          </div>
+        </div>
+
+        <div class="step-card-body">
+          <div class="algo-badge" id="explanation-unit"></div>
+
+          <div class="before-after-grid">
+            <div class="ba-col">
+              <div class="ba-header bah-before">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                BEFORE
+              </div>
+              <div class="grammar-display" id="before-unit"></div>
+            </div>
+            <div class="ba-arrow-col">
+              <div class="transform-badge">STEP 3</div>
+              <div class="transform-arrow-svg">
+                <svg viewBox="0 0 48 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M2 12 H40 M30 4 L42 12 L30 20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </div>
+            <div class="ba-col">
+              <div class="ba-header bah-after">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="12" y1="8" x2="12" y2="16"/></svg>
+                AFTER
+              </div>
+              <div class="grammar-display" id="after-unit"></div>
+            </div>
+          </div>
+
+          <div class="change-summary" id="removed-unit"></div>
+        </div>
+      </div>
+
+      <div class="pipeline-arrow-wrap">
+        <div class="pipeline-down-arrow">
+          <svg width="20" height="28" viewBox="0 0 20 28" fill="none"><path d="M10 2v20M4 16l6 8 6-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+
+      <!-- ═══════ STEP 4: Final ═══════ -->
+      <div class="step-card step-card-final" id="step-card-4" data-step="4">
+        <div class="step-card-header hdr-final">
+          <div class="step-card-meta">
+            <span class="step-num-badge badge-final">✓</span>
+            <div>
+              <div class="step-card-label">RESULT</div>
+              <div class="step-card-title">Final Simplified Grammar</div>
+            </div>
+          </div>
+          <span class="step-status-tag tag-done">DONE</span>
+        </div>
+
+        <!-- Teaching panel -->
+        <div class="teaching-panel hidden" id="teach-4">
+          <div class="teach-icon">🎯</div>
+          <div class="teach-body">
+            <strong>Simplification complete!</strong>
+            <p>This grammar recognises exactly the same language as your original, but it is now in simplified form: no useless symbols, no ε-productions (except possibly S→ε if ε is in the language), and no unit productions. This is the standard form expected before applying further transformations like Chomsky Normal Form (CNF).</p>
+          </div>
+        </div>
+
+        <div class="step-card-body">
+          <div class="grammar-display grammar-display-final" id="display-final"></div>
+          <div class="final-actions">
+            <button class="btn btn-copy" onclick="copyFinal()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              Copy Final Grammar
+            </button>
+            <button class="btn btn-ghost btn-sm" onclick="clearAll()">
+              Start Over
+            </button>
+            <div class="stats-pill" id="stats-pill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Navigation (Step-by-Step mode only) ── -->
+      <div class="step-nav" id="step-nav">
+        <button class="btn btn-nav" id="btn-prev" onclick="prevStep()" disabled>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+          Prev
+        </button>
+        <div class="step-counter" id="step-counter">Step 1 / 5</div>
+        <button class="btn btn-nav btn-nav-next" id="btn-next" onclick="nextStep()">
+          Next
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         COLOUR LEGEND
+    ═══════════════════════════════════════════════════════════════ -->
+    <aside class="legend-bar hidden" id="legend-bar">
+      <span class="legend-title">Colour Key:</span>
+      <span class="legend-item"><span class="legend-swatch sw-var"></span>Variable</span>
+      <span class="legend-item"><span class="legend-swatch sw-terminal"></span>Terminal</span>
+      <span class="legend-item"><span class="legend-swatch sw-added"></span>Added</span>
+      <span class="legend-item"><span class="legend-swatch sw-removed"></span>Removed</span>
+      <span class="legend-item"><span class="legend-swatch sw-eps"></span>Epsilon ε</span>
+    </aside>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         SAMPLE GRAMMARS REFERENCE
+    ═══════════════════════════════════════════════════════════════ -->
+    <section class="samples-section">
+      <h2 class="samples-title">Sample Test Grammars</h2>
+      <div class="samples-grid">
+        <div class="sample-card" onclick="loadExample(1)">
+          <div class="sample-card-label">Example 1 — All Three Steps</div>
+          <pre class="sample-pre">S → AB | ε
+A → aA | a
+B → bB | b
+C → cC</pre>
+          <p class="sample-note">C is useless (non-reachable). S is nullable. Click to load.</p>
+        </div>
+        <div class="sample-card" onclick="loadExample(2)">
+          <div class="sample-card-label">Example 2 — Unit Chain</div>
+          <pre class="sample-pre">S → A
+A → B
+B → C
+C → ab | ba</pre>
+          <p class="sample-note">S→A→B→C is a four-level unit chain. Click to load.</p>
+        </div>
+        <div class="sample-card" onclick="loadExample(3)">
+          <div class="sample-card-label">Example 3 — Nullable Variables</div>
+          <pre class="sample-pre">S → ABA
+A → aA | ε
+B → bB | ε</pre>
+          <p class="sample-note">Both A and B nullable → many new rules for S. Click to load.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <span>CFG Simplification Tool</span>
+    <span class="footer-sep">·</span>
+    <span>Theory of Automata &amp; Formal Languages</span>
+    <span class="footer-sep">·</span>
+    <span>Built for learning</span>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
